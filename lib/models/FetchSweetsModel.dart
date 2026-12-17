@@ -1,3 +1,13 @@
+dynamic _cleanFetchNum(dynamic val, {String fallback = ""}) {
+  if (val == null) return fallback;
+  final str = val.toString().trim();
+  if (str.isEmpty || str.toLowerCase() == "null") return fallback;
+  final num? parsed = num.tryParse(str);
+  if (parsed == null) return str;
+  if (parsed % 1 == 0) return parsed.toInt().toString();
+  return parsed.toString().replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
+}
+
 class FetchSweetsModel {
   var row_id;
   var sweet_name;
@@ -22,6 +32,8 @@ class FetchSweetsModel {
   var bulk_unit;
   var bulk_conversion;
   var hindi_sweets_name;
+  var hsn_code;
+  var return_type;
 
   FetchSweetsModel({
     this.row_id,
@@ -40,13 +52,15 @@ class FetchSweetsModel {
     this.up_on,
     this.shop_id,
     this.shop_name,
-    this.counter_id,
     this.counter_name,
+    this.counter_id,
     this.supplier_name,
     this.supplier_id,
     this.bulk_unit,
     this.bulk_conversion,
     this.hindi_sweets_name,
+    this.hsn_code,
+    this.return_type,
   });
 
   factory FetchSweetsModel.fromJson(Map<String, dynamic> json) {
@@ -54,7 +68,8 @@ class FetchSweetsModel {
       row_id: json['row_id'] ?? "",
       sweet_name: json['sweet_name'] ?? "",
       unit: json['unit'] ?? "",
-      price: json['price'] ?? 0,
+      // --- MINOR CHANGE: Removed trailing .00 / .000 when parsing price ---
+      price: _cleanFetchNum(json['price'], fallback: "0"),
       shelf_life_days: json['shelf_life_days'] ?? 0,
       description: json['description'] ?? "",
       image_url: json['image_url'] ?? "",
@@ -72,8 +87,11 @@ class FetchSweetsModel {
       supplier_name: json['supplier_name'] ?? "-",
       supplier_id: json['supplier_id'] ?? "",
       bulk_unit: json['bulk_unit'] ?? "",
-      bulk_conversion: json['bulk_conversion'] ?? "",
+      // --- MINOR CHANGE: Removed trailing .000 when parsing bulk_conversion ---
+      bulk_conversion: _cleanFetchNum(json['bulk_conversion']),
       hindi_sweets_name: json['hindi_sweets_name'] ?? "",
+      hsn_code: json['hsn_code'] ?? "",
+      return_type: json['return_type'] ?? "",
     );
   }
 
@@ -102,6 +120,8 @@ class FetchSweetsModel {
       'bulk_unit': bulk_unit,
       'bulk_conversion': bulk_conversion,
       'hindi_sweets_name': hindi_sweets_name,
+      'hsn_code': hsn_code,
+      'return_type': return_type,
     };
   }
 }

@@ -31,9 +31,10 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
   String? selectedDepartmentId;
   String? selectedSupplierId;
 
-  // --- UNIT SELECTION LISTS ---
-  static const List<String> basicUnitList = ["KG", "GM", "PCS"];
-  static const List<String> bulkUnitList = ["BOX", "CARTON", "TRAY", "CONTAINER"];
+  var editingRowId;
+
+  static List<String> basicUnitList = ["KG", "GM", "PCS"];
+  static List<String> bulkUnitList = ["BOX", "CARTON", "TRAY", "CONTAINER"];
 
   String selectedUnit = "KG";
   String? selectedBulkUnit;
@@ -83,6 +84,332 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
     super.dispose();
   }
 
+  // --- MINOR CHANGE: AlertBox for Admin to add Basic Unit or Bulk Unit ---
+  void _showAddUnitDialog() {
+    if (!LoginUserDetails.isAdmin && LoginUserDetails.role != 'ADMIN') return;
+
+    String unitType = "BULK"; // "BASIC" or "BULK"
+    final TextEditingController newUnitController = TextEditingController();
+
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            // --- MINOR CHANGE: Active unit list based on selected tab ---
+            final List<String> activeList = unitType == "BULK" ? bulkUnitList : basicUnitList;
+
+            return AlertDialog(
+              backgroundColor: Colors.white,
+              surfaceTintColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: const BorderSide(color: borderCol),
+              ),
+              titlePadding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+              contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+              actionsPadding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+              title: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: primaryDark.withOpacity(0.08),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(Icons.scale_outlined, size: 18, color: primaryDark),
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          "Manage Units",
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: primaryDark),
+                        ),
+                        Text(
+                          "Add or remove Basic & Bulk units",
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Colors.blueGrey),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    icon: const Icon(Icons.close, size: 18, color: Colors.grey),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                    splashRadius: 18,
+                  ),
+                ],
+              ),
+              content: SizedBox(
+                width: 380,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Divider(height: 1, color: borderCol),
+                    const SizedBox(height: 14),
+                    const Text(
+                      "SELECT UNIT TYPE",
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.blueGrey, letterSpacing: 0.5),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: bgLight,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: borderCol),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: InkWell(
+                              onTap: () => setDialogState(() => unitType = "BULK"),
+                              borderRadius: BorderRadius.circular(6),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(vertical: 8),
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: unitType == "BULK" ? primaryDark : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  "BULK UNIT",
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: unitType == "BULK" ? Colors.white : Colors.blueGrey,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: InkWell(
+                              onTap: () => setDialogState(() => unitType = "BASIC"),
+                              borderRadius: BorderRadius.circular(6),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(vertical: 8),
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: unitType == "BASIC" ? primaryDark : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  "BASIC UNIT",
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: unitType == "BASIC" ? Colors.white : Colors.blueGrey,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      "NEW UNIT NAME",
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.blueGrey, letterSpacing: 0.5),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: newUnitController,
+                      autofocus: true,
+                      textCapitalization: TextCapitalization.characters,
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: primaryDark),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.deny(RegExp(r'^\s+')),
+                      ],
+                      decoration: InputDecoration(
+                        hintText: unitType == "BULK" ? "e.g. JAR, PACK" : "e.g. LTR, ML",
+                        hintStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.normal, color: Colors.grey),
+                        isDense: true,
+                        filled: true,
+                        fillColor: Colors.white,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: const BorderSide(color: borderCol),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: const BorderSide(color: borderCol),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: const BorderSide(color: primaryDark, width: 1.5),
+                        ),
+                      ),
+                    ),
+                    // --- MINOR CHANGE: Existing units list with remove button ---
+                    const SizedBox(height: 14),
+                    const Text(
+                      "EXISTING UNITS (TAP × TO REMOVE)",
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.blueGrey, letterSpacing: 0.5),
+                    ),
+                    const SizedBox(height: 8),
+                    activeList.isEmpty
+                        ? const Text("No units available", style: TextStyle(fontSize: 11, color: Colors.grey))
+                        : Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: activeList.map((u) {
+                        return Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: bgLight,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: borderCol),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                u,
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: primaryDark),
+                              ),
+                              const SizedBox(width: 4),
+                              InkWell(
+                                onTap: () {
+                                  if (unitType == "BASIC" && basicUnitList.length <= 1) {
+                                    _showToast("At least one Basic Unit is required!", Colors.orangeAccent);
+                                    return;
+                                  }
+                                  setDialogState(() => activeList.remove(u));
+                                  setState(() {
+                                    if (unitType == "BULK") {
+                                      if (selectedBulkUnit == u) selectedBulkUnit = null;
+                                    } else {
+                                      if (selectedUnit == u) {
+                                        selectedUnit = basicUnitList.first;
+                                      }
+                                    }
+                                  });
+                                  _showToast("$u removed!", Colors.redAccent);
+                                },
+                                child: const Icon(Icons.close, size: 13, color: Colors.redAccent),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                OutlinedButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.blueGrey,
+                    side: const BorderSide(color: borderCol),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                  child: const Text("CLOSE", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: successGreen,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                  onPressed: () {
+                    final unitVal = newUnitController.text.trim().toUpperCase();
+                    if (unitVal.isEmpty) {
+                      _showToast("Enter unit name!", Colors.redAccent);
+                      return;
+                    }
+                    setState(() {
+                      if (unitType == "BULK") {
+                        if (!bulkUnitList.contains(unitVal)) {
+                          bulkUnitList.add(unitVal);
+                        }
+                        selectedBulkUnit = unitVal;
+                      } else {
+                        if (!basicUnitList.contains(unitVal)) {
+                          basicUnitList.add(unitVal);
+                        }
+                        selectedUnit = unitVal;
+                      }
+                    });
+                    Navigator.pop(ctx);
+                    _showToast("$unitVal added to ${unitType == "BULK" ? "Bulk" : "Basic"} Unit!", Colors.green);
+                  },
+                  child: const Text("ADD UNIT", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // --- MINOR CHANGE: Populate form fields when Admin clicks Edit ---
+  void _startEditSweet(dynamic item) {
+    if (!LoginUserDetails.isAdmin && LoginUserDetails.role != 'ADMIN') return;
+
+    setState(() {
+      editingRowId = item.row_id;
+      nameController.text = item.sweet_name?.toString() ?? "";
+      hindiNameController.text = item.hindi_sweets_name?.toString() ?? "";
+      hsnCodeController.text = item.hsn_code?.toString() ?? "";
+      bulkConversionController.text = item.bulk_conversion?.toString() ?? "";
+      descController.text = (item.description != null && item.description.toString() != "null")
+          ? item.description.toString()
+          : "";
+      priceController.text = item.price?.toString() ?? "";
+      shelfLifeController.text = item.shelf_life_days?.toString() ?? "";
+
+      selectedDepartmentId = item.department_id?.toString().isNotEmpty == true ? item.department_id.toString() : null;
+      selectedCatId = item.category_id?.toString().isNotEmpty == true ? item.category_id.toString() : null;
+      selectedSupplierId = item.supplier_id?.toString().isNotEmpty == true ? item.supplier_id.toString() : null;
+
+      final String itemUnit = (item.unit?.toString().trim().isNotEmpty == true)
+          ? item.unit.toString().trim().toUpperCase()
+          : "KG";
+      if (!basicUnitList.contains(itemUnit)) {
+        basicUnitList.add(itemUnit);
+      }
+      selectedUnit = itemUnit;
+
+      final String itemBulkUnit = item.bulk_unit?.toString().trim().toUpperCase() ?? "";
+      if (itemBulkUnit.isNotEmpty) {
+        if (!bulkUnitList.contains(itemBulkUnit)) {
+          bulkUnitList.add(itemBulkUnit);
+        }
+        selectedBulkUnit = itemBulkUnit;
+      } else {
+        selectedBulkUnit = null;
+      }
+
+      final String? itemReturnType = item.return_type?.toString();
+      if (itemReturnType != null && ["RETURNABLE", "NON-RETURNABLE", "NONE"].contains(itemReturnType)) {
+        selectedReturnType = itemReturnType;
+      } else {
+        selectedReturnType = null;
+      }
+
+      if (item.image_url != null && item.image_url.toString().trim().isNotEmpty) {
+        attachments_uploaded = [{"foPa": item.image_url.toString()}];
+      } else {
+        attachments_uploaded.clear();
+      }
+    });
+  }
+
   // --- SAVE LOGIC ---
   Future<void> _handleSave() async {
     if (nameController.text.trim().isEmpty) return _showToast("Sweet Name is required!", Colors.redAccent);
@@ -117,6 +444,7 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
     setState(() => isLoading = true);
     try {
       final productData = {
+        if (editingRowId != null) "row_id": editingRowId,
         "sweet_name": nameController.text.trim(),
         "hindi_sweets_name": hindiNameController.text.trim(),
         "hsn_code": hsnCodeController.text.trim(),
@@ -137,7 +465,7 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
 
       var res = await ApiController.addSweets(params: productData);
       if (res != null && res['status'] == 0) {
-        _showToast("Sweet Item Saved Successfully!", Colors.green);
+        _showToast(editingRowId != null ? "Sweet Item Updated Successfully!" : "Sweet Item Saved Successfully!", Colors.green);
         _resetForm();
         ref.read(master_Provider).fetchSweets();
       } else if (res != null && res['status'] == 1) {
@@ -165,6 +493,7 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
     selectedShopId = null;
     selectedCounterId = null;
     selectedReturnType = null;
+    editingRowId = null;
     setState(() {});
   }
 
@@ -400,7 +729,19 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
         const SizedBox(height: 20),
         Align(
           alignment: Alignment.centerRight,
-          child: SizedBox(width: isMobile ? double.infinity : 180, height: 45, child: _buildSaveButton()),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (editingRowId != null) ...[
+                TextButton(
+                  onPressed: _resetForm,
+                  child: const Text("CANCEL", style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+                ),
+                const SizedBox(width: 8),
+              ],
+              SizedBox(width: isMobile ? null : 180, height: 45, child: _buildSaveButton()),
+            ],
+          ),
         ),
       ],
     );
@@ -427,7 +768,19 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
                 decoration: BoxDecoration(color: bgLight, borderRadius: BorderRadius.circular(12), border: Border.all(color: borderCol, width: 1.5)),
                 child: attachments_uploaded.isEmpty
                     ? const Icon(Icons.add_a_photo_outlined, size: 32, color: Colors.grey)
-                    : ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(url + attachments_uploaded.first['foPa'], fit: BoxFit.cover)),
+                    : ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.network(
+                    attachments_uploaded.first['foPa'].toString().startsWith('/uploads')
+                        ? "$serverUrlMedia${attachments_uploaded.first['foPa']}"
+                        : url + attachments_uploaded.first['foPa'].toString(),
+                    fit: BoxFit.cover,
+                    errorBuilder: (c, e, s) => Image.network(
+                      url + attachments_uploaded.first['foPa'].toString(),
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                ),
               ),
             ),
             if (attachments_uploaded.isNotEmpty)
@@ -472,7 +825,7 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
               crossAxisCount: crossCount,
               crossAxisSpacing: 16,
               mainAxisSpacing: 16,
-              mainAxisExtent: 145,
+              mainAxisExtent: 165,
             ),
             itemBuilder: (context, index) {
               final item = sweets[index];
@@ -515,6 +868,18 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
                                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: primaryDark),
                                 ),
                               ),
+                              if (LoginUserDetails.isAdmin || LoginUserDetails.role == 'ADMIN') ...[
+                                InkWell(
+                                  onTap: () => _startEditSweet(item),
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(3),
+                                    decoration: BoxDecoration(color: Colors.blue.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
+                                    child: const Icon(Icons.edit_outlined, size: 15, color: Colors.blue),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                              ],
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(color: const Color(0xffFEF3C7), borderRadius: BorderRadius.circular(4)),
@@ -526,10 +891,24 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
                           Text(item.hindi_sweets_name.toString(), style: const TextStyle(fontSize: 11, color: Colors.grey)),
                           Wrap(
                             spacing: 4,
+                            runSpacing: 4,
                             children: [
                               _badge(item.department_name ?? "-", const Color(0xff2563EB), const Color(0xffEFF6FF)),
                               _badge(item.category_name ?? "-", const Color(0xff475569), const Color(0xffF1F5F9)),
+                              // --- MINOR CHANGE: Show Bulk Unit & Conversion badge in Grid ---
+                              if (item.bulk_unit != null && item.bulk_unit.toString().trim().isNotEmpty)
+                                _badge(
+                                  "${item.bulk_unit} (${item.bulk_conversion ?? '0'})",
+                                  const Color(0xff7C3AED),
+                                  const Color(0xffF5F3FF),
+                                ),
                             ],
+                          ),
+                          Text(
+                            "Supp: ${item.supplier_name ?? '-'}",
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 10, color: Colors.blueGrey),
                           ),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -578,8 +957,13 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
                 const Expanded(flex: 2, child: Text("DEPARTMENT", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueGrey))),
                 const Expanded(flex: 2, child: Text("CATEGORY", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueGrey))),
                 const Expanded(flex: 2, child: Text("SUPPLIER", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueGrey))),
+                // --- MINOR CHANGE: Added BULK UNIT header in List view ---
+                const Expanded(flex: 2, child: Text("BULK UNIT", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueGrey))),
                 const Expanded(flex: 1, child: Text("PRICE", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueGrey))),
                 const Expanded(flex: 1, child: Text("S.LIFE", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueGrey))),
+                // --- MINOR CHANGE: Admin-only ACTIONS header in List view ---
+                if (LoginUserDetails.isAdmin || LoginUserDetails.role == 'ADMIN')
+                  const SizedBox(width: 60, child: Text("ACTIONS", textAlign: TextAlign.right, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueGrey))),
               ],
             ),
           ),
@@ -592,6 +976,9 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
               separatorBuilder: (c, i) => const Divider(height: 1, color: Color(0xffF1F5F9)),
               itemBuilder: (c, i) {
                 final item = sweets[i];
+                final String bulkText = (item.bulk_unit != null && item.bulk_unit.toString().trim().isNotEmpty)
+                    ? "${item.bulk_unit} (${item.bulk_conversion ?? '0'})"
+                    : "-";
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 20),
                   child: Row(
@@ -627,8 +1014,25 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
                       Expanded(flex: 2, child: Text(item.department_name ?? "-", style: const TextStyle(fontSize: 12, color: Colors.blueGrey))),
                       Expanded(flex: 2, child: Text(item.category_name ?? "-", style: const TextStyle(fontSize: 12))),
                       Expanded(flex: 2, child: Text(item.supplier_name ?? "-", style: const TextStyle(fontSize: 12, color: Colors.blueGrey))),
+                      Expanded(flex: 2, child: Text(bulkText, style: const TextStyle(fontSize: 12, color: primaryDark, fontWeight: FontWeight.w500))),
                       Expanded(flex: 1, child: Text("₹${item.price ?? '0'}", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: successGreen))),
                       Expanded(flex: 1, child: Text("${item.shelf_life_days ?? '0'} D", style: const TextStyle(fontSize: 12))),
+                      if (LoginUserDetails.isAdmin || LoginUserDetails.role == 'ADMIN')
+                        SizedBox(
+                          width: 60,
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: InkWell(
+                              onTap: () => _startEditSweet(item),
+                              borderRadius: BorderRadius.circular(4),
+                              child: Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: BoxDecoration(color: Colors.blue.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
+                                child: const Icon(Icons.edit_outlined, size: 16, color: Colors.blue),
+                              ),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 );
@@ -784,23 +1188,71 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
   Widget _buildSaveButton() {
     return ElevatedButton(
       onPressed: isLoading ? null : _handleSave,
-      style: ElevatedButton.styleFrom(backgroundColor: successGreen, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+      // --- MINOR CHANGE: Blue color & UPDATE ITEM text when editing ---
+      style: ElevatedButton.styleFrom(
+        backgroundColor: editingRowId != null ? Colors.blue : successGreen,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
       child: isLoading
           ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-          : const Text("SAVE ITEM", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          : Text(editingRowId != null ? "UPDATE ITEM" : "SAVE ITEM", style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
     );
   }
 
   Widget _buildHeader(String title, int count) {
     return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween, // --- MINOR CHANGE: Space between title and Admin Add Unit button ---
       children: [
-        Text(title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: primaryDark)),
-        const SizedBox(width: 12),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(color: accentGold.withOpacity(0.1), borderRadius: BorderRadius.circular(20)),
-          child: Text("$count ITEMS", style: const TextStyle(color: accentGold, fontSize: 10, fontWeight: FontWeight.bold)),
-        )
+        Row(
+          children: [
+            Text(title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: primaryDark)),
+            const SizedBox(width: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(color: accentGold.withOpacity(0.1), borderRadius: BorderRadius.circular(20)),
+              child: Text("$count ITEMS", style: const TextStyle(color: accentGold, fontSize: 10, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+        // --- MINOR CHANGE: Admin-only Add Basic/Bulk Unit button on top ---
+        if (LoginUserDetails.isAdmin || LoginUserDetails.role == 'ADMIN')
+          Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(8),
+            child: InkWell(
+              onTap: _showAddUnitDialog,
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: borderCol),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.03),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.add_rounded, size: 16, color: primaryDark),
+                    SizedBox(width: 6),
+                    Text(
+                      "Add Unit",
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: primaryDark,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }
