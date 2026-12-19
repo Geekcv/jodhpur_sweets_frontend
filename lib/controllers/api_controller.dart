@@ -7,6 +7,7 @@ import 'package:js_order_website/models/FetchDepartmentModel.dart';
 import 'package:js_order_website/models/FetchShopModel.dart';
 import 'package:js_order_website/models/FetchSupplierModel.dart';
 import 'package:js_order_website/models/FetchSweetsModel.dart';
+import 'package:js_order_website/models/FetchUnitModel.dart';
 import 'package:js_order_website/models/UserProfileModel.dart';
 import '../Screens/LoginUserDetails.dart';
 import '../app.dart';
@@ -213,6 +214,50 @@ class ApiController {
       return data;
     } else {
       return data;
+    }
+  }
+
+
+
+  // --- DYNAMIC CHANGE: Add Basic/Bulk Unit (cr_unit) ---
+  static addUnit({context,params})async{
+    var token = await getloggedinUserToken();
+    var res = await ApiService().addUnit(param: params,token: token);
+    print("addUnit response:-----$res");
+    if(res['status']==0){
+      return res;
+    }
+    else{
+      return res;
+    }
+  }
+
+  // --- DYNAMIC CHANGE: Fetch Basic/Bulk Units (fe_unit) ---
+  static fetchUnits({context,params})async{
+    var token = await getloggedinUserToken();
+    var res = await ApiService().fetchUnits(param: params,token: token);
+    print("fetchUnits response:-----$res");
+    List<FetchUnitModel> data = [];
+    if (res != null && res['status'] == 0 && res['data'] != null) {
+      for (var i = 0; i < res['data'].length; i++) {
+        data.add(FetchUnitModel.fromJson(res['data'][i]));
+      }
+      return data;
+    } else {
+      return data;
+    }
+  }
+
+  // --- DYNAMIC CHANGE: Delete Unit (del_unit) ---
+  static deleteUnit({context,params})async{
+    var token = await getloggedinUserToken();
+    var res = await ApiService().deleteUnit(param: params,token: token);
+    print("deleteUnit response:-----$res");
+    if(res['status']==0){
+      return res;
+    }
+    else{
+      return res;
     }
   }
 

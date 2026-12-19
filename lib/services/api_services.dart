@@ -213,6 +213,67 @@ class ApiService extends ChangeNotifier {
 
 
 
+  // --- DYNAMIC CHANGE: Add Basic/Bulk Unit (cr_unit) ---
+  addUnit({token, param}) async {
+    var data = {
+      "fn": "common_fn",
+      "se": "cr_unit",
+      "data": {
+        "unit_name": param['unit_name'],
+        "unit_type": param['unit_type'],
+      }
+    };
+
+    print("data send addUnit:----------$data");
+    var encodedData = await Functions.encodeData(data);
+    var res = await Functions.httpPostToken(data: encodedData,token: token);
+    var decodedData = await Functions.decodeData(res);
+    print("addUnit response:----------$decodedData");
+    return decodedData;
+  }
+
+
+
+  // --- DYNAMIC CHANGE: Fetch Basic/Bulk Units (fe_unit) ---
+  fetchUnits({token, param}) async {
+    var data = {
+      "fn": "common_fn",
+      "se": "fe_unit",
+      "data": {
+        "unit_type": param['unit_type'],
+      }
+    };
+
+    print("data send fetchUnits:----------$data");
+    var encodedData = await Functions.encodeData(data);
+    var res = await Functions.httpPostToken(data: encodedData,token: token);
+    var decodedData = await Functions.decodeData(res);
+    print("fetchUnits response:----------$decodedData");
+    return decodedData;
+  }
+
+
+
+  // --- DYNAMIC CHANGE: Delete Unit (del_unit) ---
+  deleteUnit({token, param}) async {
+    var data = {
+      "fn": "common_fn",
+      "se": "del_unit",
+      "data": {
+        "row_id": param['row_id'],
+      }
+    };
+
+    print("data send deleteUnit:----------$data");
+    var encodedData = await Functions.encodeData(data);
+    var res = await Functions.httpPostToken(data: encodedData,token: token);
+    var decodedData = await Functions.decodeData(res);
+    print("deleteUnit response:----------$decodedData");
+    return decodedData;
+  }
+
+
+
 
 
   addCategory({token, param}) async {

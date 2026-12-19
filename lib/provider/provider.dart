@@ -7,6 +7,7 @@ import 'package:js_order_website/models/FetchNotificationModel.dart';
 import 'package:js_order_website/models/FetchShopModel.dart';
 import 'package:js_order_website/models/FetchSupplierModel.dart';
 import 'package:js_order_website/models/FetchSweetsModel.dart';
+import 'package:js_order_website/models/FetchUnitModel.dart';
 import '../controllers/api_controller.dart';
 import '../models/ChalanDataModel.dart';
 import '../models/ExpiredItemModel.dart';
@@ -144,6 +145,33 @@ class ProviderClass extends ChangeNotifier {
     loading = false;
     notifyListeners();
     return allSuppliers;
+  }
+
+
+
+  // --- DYNAMIC CHANGE: Basic & Bulk Units are now coming from API (fe_unit) ---
+  List<FetchUnitModel> allBasicUnits=[];
+  List<FetchUnitModel> allBulkUnits=[];
+  fetchUnits({unitType}) async {
+    loading = true;
+    if (unitType == "BULK") {
+      allBulkUnits.clear();
+    } else {
+      allBasicUnits.clear();
+    }
+    notifyListeners();
+
+    var data = await ApiController.fetchUnits(params: {'unit_type': unitType});
+
+    if (unitType == "BULK") {
+      allBulkUnits = data;
+    } else {
+      allBasicUnits = data;
+    }
+
+    loading = false;
+    notifyListeners();
+    return unitType == "BULK" ? allBulkUnits : allBasicUnits;
   }
 
 

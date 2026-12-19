@@ -7,6 +7,7 @@ import 'package:js_order_website/config/config.dart';
 
 import '../../controllers/api_controller.dart';
 import '../../models/FetchShopModel.dart';
+import '../../models/FetchUnitModel.dart';
 import '../../provider/provider.dart';
 import '../../utilities/functions.dart';
 import '../../widgets/CustomDropDownSearch.dart';
@@ -33,11 +34,12 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
 
   var editingRowId;
 
-  static List<String> basicUnitList = ["KG", "GM", "PCS"];
-  static List<String> bulkUnitList = ["BOX", "CARTON", "TRAY", "CONTAINER"];
-
-  String selectedUnit = "KG";
+  String? selectedUnit;
   String? selectedBulkUnit;
+
+  // --- DYNAMIC CHANGE: Loading flags for unit Add/Delete API calls ---
+  bool isUnitSaving = false;
+  bool isUnitDeleting = false;
 
   // Default layout Mode set to Grid
   bool isGridView = true;
@@ -69,6 +71,9 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
         ref.read(master_Provider).fetchShop();
       }
       ref.read(master_Provider).fetchCounter();
+
+      ref.read(master_Provider).fetchUnits(unitType: "BASIC");
+      ref.read(master_Provider).fetchUnits(unitType: "BULK");
     });
   }
 
@@ -97,8 +102,10 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
-            // --- MINOR CHANGE: Active unit list based on selected tab ---
-            final List<String> activeList = unitType == "BULK" ? bulkUnitList : basicUnitList;
+            // --- DYNAMIC CHANGE: Active unit list is now coming from API (fe_unit) with row_id ---
+            final List<FetchUnitModel> activeList = unitType == "BULK"
+                ? ref.read(master_Provider).allBulkUnits
+                : ref.read(master_Provider).allBasicUnits;
 
             return AlertDialog(
               backgroundColor: Colors.white,
@@ -263,6 +270,7 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
                       spacing: 6,
                       runSpacing: 6,
                       children: activeList.map((u) {
+                        final String unitName = u.unit_name?.toString() ?? "";
                         return Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
@@ -274,28 +282,19 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                u,
+                                unitName,
                                 style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: primaryDark),
                               ),
                               const SizedBox(width: 4),
                               InkWell(
-                                onTap: () {
-                                  if (unitType == "BASIC" && basicUnitList.length <= 1) {
-                                    _showToast("At least one Basic Unit is required!", Colors.orangeAccent);
-                                    return;
-                                  }
-                                  setDialogState(() => activeList.remove(u));
-                                  setState(() {
-                                    if (unitType == "BULK") {
-                                      if (selectedBulkUnit == u) selectedBulkUnit = null;
-                                    } else {
-                                      if (selectedUnit == u) {
-                                        selectedUnit = basicUnitList.first;
-                                      }
-                                    }
-                                  });
-                                  _showToast("$u removed!", Colors.redAccent);
-                                },
+                                onTap: isUnitDeleting
+                                    ? null
+                                    : () => _deleteUnitViaApi(
+                                  dialogCtx: context,
+                                  unit: u,
+                                  unitType: unitType,
+                                  setDialogState: setDialogState,
+                                ),
                                 child: const Icon(Icons.close, size: 13, color: Colors.redAccent),
                               ),
                             ],
@@ -325,29 +324,17 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
-                  onPressed: () {
-                    final unitVal = newUnitController.text.trim().toUpperCase();
-                    if (unitVal.isEmpty) {
-                      _showToast("Enter unit name!", Colors.redAccent);
-                      return;
-                    }
-                    setState(() {
-                      if (unitType == "BULK") {
-                        if (!bulkUnitList.contains(unitVal)) {
-                          bulkUnitList.add(unitVal);
-                        }
-                        selectedBulkUnit = unitVal;
-                      } else {
-                        if (!basicUnitList.contains(unitVal)) {
-                          basicUnitList.add(unitVal);
-                        }
-                        selectedUnit = unitVal;
-                      }
-                    });
-                    Navigator.pop(ctx);
-                    _showToast("$unitVal added to ${unitType == "BULK" ? "Bulk" : "Basic"} Unit!", Colors.green);
-                  },
-                  child: const Text("ADD UNIT", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                  onPressed: isUnitSaving
+                      ? null
+                      : () => _addUnitViaApi(
+                    dialogCtx: context,
+                    unitType: unitType,
+                    unitName: newUnitController.text.trim().toUpperCase(),
+                    setDialogState: setDialogState,
+                  ),
+                  child: isUnitSaving
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                      : const Text("ADD UNIT", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                 ),
               ],
             );
@@ -355,6 +342,95 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
         );
       },
     );
+  }
+
+  // --- DYNAMIC CHANGE: Add unit via API (cr_unit) ---
+  Future<void> _addUnitViaApi({
+    required BuildContext dialogCtx,
+    required String unitType,
+    required String unitName,
+    required StateSetter setDialogState,
+  }) async {
+    if (unitName.isEmpty) {
+      _showToast("Enter unit name!", Colors.redAccent);
+      return;
+    }
+
+    setState(() => isUnitSaving = true);
+    try {
+      var res = await ApiController.addUnit(params: {
+        "unit_name": unitName,
+        "unit_type": unitType,
+      });
+
+      if (res != null && res['status'] == 0) {
+        await ref.read(master_Provider).fetchUnits(unitType: unitType);
+
+        if (mounted) {
+          setState(() {
+            if (unitType == "BULK") {
+              selectedBulkUnit = unitName;
+            } else {
+              selectedUnit = unitName;
+            }
+          });
+        }
+        if (dialogCtx.mounted) Navigator.pop(dialogCtx);
+        _showToast("$unitName added to ${unitType == "BULK" ? "Bulk" : "Basic"} Unit!", Colors.green);
+      } else if (res != null) {
+        _showToast("${res['msg']}", Colors.redAccent);
+        if (dialogCtx.mounted) setDialogState(() {});
+      }
+    } finally {
+      if (mounted) setState(() => isUnitSaving = false);
+    }
+  }
+
+  Future<void> _deleteUnitViaApi({
+    required BuildContext dialogCtx,
+    required FetchUnitModel unit,
+    required String unitType,
+    required StateSetter setDialogState,
+  }) async {
+    if (isUnitDeleting) return;
+
+    final String unitName = unit.unit_name?.toString() ?? "";
+
+    if (unitType == "BASIC" && ref.read(master_Provider).allBasicUnits.length <= 1) {
+      _showToast("At least one Basic Unit is required!", Colors.orangeAccent);
+      return;
+    }
+
+    setState(() => isUnitDeleting = true);
+    try {
+      var res = await ApiController.deleteUnit(params: {
+        "row_id": unit.row_id?.toString(),
+      });
+
+      if (res != null && res['status'] == 0) {
+        await ref.read(master_Provider).fetchUnits(unitType: unitType);
+
+        if (mounted) {
+          setState(() {
+            if (unitType == "BULK") {
+              if (selectedBulkUnit == unitName) selectedBulkUnit = null;
+            } else {
+              if (selectedUnit == unitName) {
+                selectedUnit = ref.read(master_Provider).allBasicUnits.isNotEmpty
+                    ? ref.read(master_Provider).allBasicUnits.first.unit_name?.toString()
+                    : null;
+              }
+            }
+          });
+        }
+        if (dialogCtx.mounted) setDialogState(() {});
+        _showToast("$unitName deleted!", Colors.redAccent);
+      } else if (res != null) {
+        _showToast("${res['msg']}", Colors.redAccent);
+      }
+    } finally {
+      if (mounted) setState(() => isUnitDeleting = false);
+    }
   }
 
   // --- MINOR CHANGE: Populate form fields when Admin clicks Edit ---
@@ -377,23 +453,14 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
       selectedCatId = item.category_id?.toString().isNotEmpty == true ? item.category_id.toString() : null;
       selectedSupplierId = item.supplier_id?.toString().isNotEmpty == true ? item.supplier_id.toString() : null;
 
+      // --- DYNAMIC CHANGE: Units are now coming from the API (fe_unit), so no need to add them to the list ---
       final String itemUnit = (item.unit?.toString().trim().isNotEmpty == true)
           ? item.unit.toString().trim().toUpperCase()
-          : "KG";
-      if (!basicUnitList.contains(itemUnit)) {
-        basicUnitList.add(itemUnit);
-      }
-      selectedUnit = itemUnit;
+          : "";
+      selectedUnit = itemUnit.isEmpty ? null : itemUnit;
 
       final String itemBulkUnit = item.bulk_unit?.toString().trim().toUpperCase() ?? "";
-      if (itemBulkUnit.isNotEmpty) {
-        if (!bulkUnitList.contains(itemBulkUnit)) {
-          bulkUnitList.add(itemBulkUnit);
-        }
-        selectedBulkUnit = itemBulkUnit;
-      } else {
-        selectedBulkUnit = null;
-      }
+      selectedBulkUnit = itemBulkUnit.isEmpty ? null : itemBulkUnit;
 
       final String? itemReturnType = item.return_type?.toString();
       if (itemReturnType != null && ["RETURNABLE", "NON-RETURNABLE", "NONE"].contains(itemReturnType)) {
@@ -416,6 +483,7 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
     if (selectedCatId == null) return _showToast("Select Category!", Colors.redAccent);
     if (selectedDepartmentId == null) return _showToast("Select Department!", Colors.redAccent);
     if (selectedSupplierId == null) return _showToast("Select Supplier!", Colors.redAccent);
+    if (selectedUnit == null || selectedUnit!.isEmpty) return _showToast("Select Basic Unit!", Colors.redAccent);
 
     final priceStr = priceController.text.trim();
     if (priceStr.isEmpty || double.tryParse(priceStr) == null || double.parse(priceStr) <= 0) {
@@ -456,7 +524,7 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
         "shop_id": LoginUserDetails.isAdmin ? selectedShopId : LoginUserDetails.shopId,
         "counter_id": selectedCounterId,
         "shelf_life_days": shelfLifeController.text.trim().isEmpty ? "0" : shelfLifeController.text.trim(),
-        "unit": selectedUnit,
+        "unit": selectedUnit ?? "",
         "bulk_unit": selectedBulkUnit ?? "",
         "Bulk_conversion": bulkConversionController.text.trim(),
         "return_type": selectedReturnType,
@@ -488,7 +556,7 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
     selectedCatId = null;
     selectedDepartmentId = null;
     selectedSupplierId = null;
-    selectedUnit = "KG";
+    selectedUnit = null;
     selectedBulkUnit = null;
     selectedShopId = null;
     selectedCounterId = null;
@@ -590,6 +658,24 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
   Widget _buildFormInputs(bool isMobile, var masterProv) {
     final List<dynamic> allCategoriesList = masterProv.allCategories ?? [];
     final List<dynamic> allDepartmentsList = masterProv.allDepartments ?? [];
+
+    // --- DYNAMIC CHANGE: Basic & Bulk unit lists are now coming from the API (fe_unit) ---
+    List<String> basicItems = (masterProv.allBasicUnits as List<FetchUnitModel>)
+        .map((e) => e.unit_name?.toString().trim() ?? "")
+        .where((e) => e.isNotEmpty)
+        .toList();
+    List<String> bulkItems = (masterProv.allBulkUnits as List<FetchUnitModel>)
+        .map((e) => e.unit_name?.toString().trim() ?? "")
+        .where((e) => e.isNotEmpty)
+        .toList();
+
+    // Edit safety: If the product's unit is not in the API list, temporarily add it to the dropdown (otherwise DropdownButton will crash)
+    if (selectedUnit != null && selectedUnit!.isNotEmpty && !basicItems.contains(selectedUnit)) {
+      basicItems.add(selectedUnit!);
+    }
+    if (selectedBulkUnit != null && selectedBulkUnit!.isNotEmpty && !bulkItems.contains(selectedBulkUnit)) {
+      bulkItems.add(selectedBulkUnit!);
+    }
 
     // --- Dynamic filtering logic for Vice-Versa condition ---
     List<dynamic> filteredCategories = List.from(allCategoriesList);
@@ -711,8 +797,9 @@ class _AddProductScreenState extends ConsumerState<AddProductScreen> {
         ]),
         const SizedBox(height: 14),
         _formGrid(isMobile, [
-          _simpleDropdown("BASIC UNIT", basicUnitList, selectedUnit, (v) => setState(() => selectedUnit = v ?? "KG")),
-          _simpleDropdown("BULK UNIT", bulkUnitList, selectedBulkUnit, (v) => setState(() => selectedBulkUnit = v)),
+          // --- DYNAMIC CHANGE: Unit lists are now coming from the API (fe_unit) ---
+          _simpleDropdown("BASIC UNIT", basicItems, selectedUnit, (v) => setState(() => selectedUnit = v)),
+          _simpleDropdown("BULK UNIT", bulkItems, selectedBulkUnit, (v) => setState(() => selectedBulkUnit = v)),
           _box("BULK CONVERSION", bulkConversionController, isNum: true, hint: "e.g. 67"),
         ]),
         const SizedBox(height: 14),
